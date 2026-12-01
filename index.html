@@ -1,13 +1,220 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Meri App</title>
-  <link rel="manifest" href="manifest.json">
-</head>
-<body style="text-align:center; font-family:sans-serif;">
-  <h1>Namaste! 👋</h1>
-  <p>Yeh meri pehli app hai.</p>
-</body>
-</html>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style>
+<title>Engineer Quest</title>
+<link rel="manifest" href="manifest.json">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: arcade column: HUD, then section tiles / level map / question card. Single dark blueprint theme. */
+:root{color-scheme:dark;--bg:#0b1630;--panel:#14244a;--line:#2c4478;--fg:#eef4ff;--mut:#9fb2d8;--gold:#ffcb47;--ok:#35d49a;--bad:#ff6477;--c:#4cc9f0;
+--disp:'Chakra Petch',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{background:var(--bg) linear-gradient(#ffffff0a 1px,transparent 1px) 0 0/28px 28px;color:var(--fg);font:15px/1.5 var(--body)}
+body{background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:28px 28px}
+main{max-width:680px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:var(--disp);margin:0;line-height:1.1}h1{font-size:2.5rem;color:var(--gold)}h2{font-size:1.5rem}
+p{margin:6px 0}.mut{color:var(--mut)}
+button{font:inherit;color:inherit;cursor:pointer}button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hud{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 11px;font:700 14px var(--disp);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{text-align:left;background:var(--panel);border:2px solid var(--c);border-radius:14px;padding:14px;box-shadow:0 5px 0 color-mix(in srgb,var(--c) 45%,#000);transition:transform .12s}
+.tile:hover{transform:translateY(-2px)}.tile:active{transform:translateY(4px);box-shadow:none}
+.tile svg{width:44px;height:44px;color:var(--c);display:block;margin-bottom:8px}
+.tile b{display:block;font:700 1.15rem var(--disp)}.tile small{color:var(--mut)}
+.bar{height:8px;background:#0006;border-radius:9px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--c);transition:width .3s}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:700 14px var(--disp)}
+.btn.main{background:var(--gold);border-color:var(--gold);color:#1c1400}.btn[aria-pressed=true]{border-color:var(--c);color:var(--c)}.btn:disabled{opacity:.4}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;align-items:center}
+.levels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.lv{aspect-ratio:1;max-width:100%;background:var(--panel);border:2px solid var(--line);border-radius:12px;font:700 1rem var(--disp);padding:0}
+.lv small{display:block;color:var(--gold);font-size:11px;min-height:16px}.lv.on{border-color:var(--c)}.lv:disabled{opacity:.35}
+.q{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:14px;padding:20px;font:700 1.25rem/1.4 var(--disp);margin:12px 0}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:13px;min-width:0;overflow-wrap:anywhere}
+.opt span{font:700 14px var(--disp);color:var(--c)}.opt:not(:disabled):hover{border-color:var(--c)}
+.opt.ok{border-color:var(--ok);background:#12503f}.opt.bad{border-color:var(--bad);background:#58233a;animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.big{text-align:center;padding-top:30px}.stars{font-size:3rem;color:var(--gold);letter-spacing:8px}.big .row{justify-content:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main id="app"></main>
+<script>
+const R=(a,b,s=1)=>Array.from({length:Math.round((b-a)/s)+1},(_,i)=>+(a+i*s).toFixed(3));
+const T=(d,r,q,a,u,f)=>({d,r,q,a,u,f});
+const NUM={
+electrical:[
+T(1,[R(2,40),R(2,30)],(i,r)=>`A current of ${i} A flows through a ${r} Ω resistor. What is the voltage across it?`,(i,r)=>i*r,'V','V = I × R'),
+T(1,[R(12,240,4),R(2,25)],(v,r)=>`A ${r} Ω resistor is connected across ${v} V. What current flows?`,(v,r)=>v/r,'A','I = V / R'),
+T(1,[R(12,440,4),R(2,25)],(v,i)=>`A load draws ${i} A from a ${v} V DC supply. What power does it use?`,(v,i)=>v*i,'W','P = V × I'),
+T(1,[R(5,95,5),R(101,300,7)],(a,b)=>`Resistors of ${a} Ω and ${b} Ω are in series. What is the total resistance?`,(a,b)=>a+b,'Ω','R = R₁ + R₂'),
+T(2,[R(4,60,2),R(61,150,3)],(a,b)=>`Resistors of ${a} Ω and ${b} Ω are in parallel. What is the equivalent resistance?`,(a,b)=>a*b/(a+b),'Ω','R = R₁R₂ / (R₁+R₂)'),
+T(2,[R(100,3000,100),R(2,24)],(p,t)=>`A ${p} W appliance runs for ${t} hours. How much energy does it consume?`,(p,t)=>p*t/1000,'kWh','Energy = P × t / 1000'),
+T(2,[R(2,30),R(2,40)],(i,r)=>`How much power is dissipated when ${i} A flows through ${r} Ω?`,(i,r)=>i*i*r,'W','P = I²R'),
+T(2,[R(2,24,2),R(25,60)],(p,f)=>`What is the synchronous speed of a ${p}-pole machine on a ${f} Hz supply?`,(p,f)=>120*f/p,'rpm','Ns = 120f / P'),
+T(2,[R(110,440,10),R(2,20)],(v,k)=>`An ideal transformer has ${v} V on the primary and a turns ratio (primary:secondary) of ${k}:1. What is the secondary voltage?`,(v,k)=>v/k,'V','V₂ = V₁ × N₂/N₁'),
+T(3,[R(100,440,10),R(2,40,2),R(0.6,0.95,0.05)],(v,i,pf)=>`A single-phase load takes ${i} A at ${v} V with power factor ${pf}. What is the real power?`,(v,i,pf)=>v*i*pf,'W','P = VI cos φ'),
+T(3,[R(3,45,3),R(4,60,4)],(r,x)=>`A series circuit has resistance ${r} Ω and reactance ${x} Ω. What is the impedance magnitude?`,(r,x)=>Math.hypot(r,x),'Ω','Z = √(R² + X²)'),
+T(3,[R(10,1000,10),R(12,240,12)],(c,v)=>`What energy is stored in a ${c} µF capacitor charged to ${v} V?`,(c,v)=>0.5*c*v*v/1e6,'J','E = ½CV²'),
+T(3,[R(2,48,2),R(25,60,5)],(p,s)=>`A ${p}-pole induction motor on 50 Hz has a slip of ${s/10}%. What is the rotor speed?`,(p,s)=>6000/p*(1-s/1000),'rpm','N = Ns(1 − s)')],
+mechanic:[
+T(1,[R(2,80),R(2,25)],(m,a)=>`What force gives a ${m} kg body an acceleration of ${a} m/s²?`,(m,a)=>m*a,'N','F = ma'),
+T(1,[R(20,900,10),R(2,30)],(d,t)=>`An object covers ${d} m in ${t} s at constant speed. What is its speed?`,(d,t)=>d/t,'m/s','v = d / t'),
+T(1,[R(10,500,10),R(2,30)],(f,d)=>`A ${f} N force moves a body ${d} m in its own direction. How much work is done?`,(f,d)=>f*d,'J','W = F × d'),
+T(1,[R(2,100,2),R(2,30)],(m,v)=>`What is the momentum of a ${m} kg body moving at ${v} m/s?`,(m,v)=>m*v,'kg·m/s','p = mv'),
+T(2,[R(2,60,2),R(2,30)],(m,v)=>`What is the kinetic energy of a ${m} kg body moving at ${v} m/s?`,(m,v)=>0.5*m*v*v,'J','KE = ½mv²'),
+T(2,[R(2,80,2),R(2,40)],(m,h)=>`A ${m} kg mass is raised ${h} m. What potential energy does it gain? (g = 9.81 m/s²)`,(m,h)=>m*9.81*h,'J','PE = mgh'),
+T(2,[R(10,400,10),R(0.2,2,0.1)],(f,r)=>`A ${f} N force acts at right angles ${r} m from a pivot. What is the torque?`,(f,r)=>f*r,'N·m','τ = F × r'),
+T(2,[R(0,30,2),R(1,8),R(2,15)],(u,a,t)=>`A body starts at ${u} m/s and accelerates at ${a} m/s² for ${t} s. What is its final velocity?`,(u,a,t)=>u+a*t,'m/s','v = u + at'),
+T(3,[R(5,300,5),R(600,3600,100)],(t,n)=>`A shaft transmits ${t} N·m at ${n} rpm. What is the power?`,(t,n)=>2*Math.PI*n*t/60000,'kW','P = 2πNT / 60'),
+T(3,[R(600,1200,25),R(250,400,10)],(h,c)=>`A Carnot engine works between ${h} K and ${c} K. What is its efficiency?`,(h,c)=>(1-c/h)*100,'%','η = 1 − Tc/Th'),
+T(3,[R(10,200,5),R(10,50,2)],(f,d)=>`A rod of diameter ${d} mm carries an axial load of ${f} kN. What is the tensile stress?`,(f,d)=>f*1000/(Math.PI*d*d/4),'MPa','σ = F / A'),
+T(3,[R(18,80,2),R(1,8,0.5)],(z,m)=>`A spur gear has ${z} teeth and module ${m} mm. What is its pitch circle diameter?`,(z,m)=>z*m,'mm','d = m × z')],
+civil:[
+T(1,[R(3,40),R(2,25)],(l,b)=>`What is the area of a rectangular plot ${l} m by ${b} m?`,(l,b)=>l*b,'m²','A = L × B'),
+T(1,[R(3,30),R(2,12),R(0.1,0.3,0.05)],(l,b,t)=>`What volume of concrete is needed for a slab ${l} m × ${b} m × ${t} m?`,(l,b,t)=>l*b*t,'m³','V = L × B × t'),
+T(1,[R(8,32,2),R(2,24)],(d,l)=>`Using the d²/162 rule, what is the weight of ${l} m of ${d} mm steel bar?`,(d,l)=>d*d*l/162,'kg','W = d²L / 162'),
+T(2,[R(10,200,5),R(2,20)],(w,l)=>`A simply supported beam of span ${l} m carries ${w} kN at mid-span. What is the maximum bending moment?`,(w,l)=>w*l/4,'kN·m','M = WL/4'),
+T(2,[R(2,60,2),R(2,16)],(w,l)=>`A simply supported beam of span ${l} m carries a uniform load of ${w} kN/m. What is the maximum bending moment?`,(w,l)=>w*l*l/8,'kN·m','M = wL²/8'),
+T(2,[R(100,600,10),R(0.4,0.6,0.02)],(c,w)=>`A mix uses ${c} kg of cement with a water-cement ratio of ${w}. How much water is needed?`,(c,w)=>c*w,'kg','Water = ratio × cement'),
+T(2,[R(100,2000,50),R(20,400,20)],(p,a)=>`A column carries ${p} kN on a cross-section of ${a*1000} mm². What is the compressive stress?`,(p,a)=>p/a,'MPa','σ = P / A'),
+T(3,[R(5,100,5),R(1,10)],(w,l)=>`A cantilever of length ${l} m carries a uniform load of ${w} kN/m. What is the fixed-end moment?`,(w,l)=>w*l*l/2,'kN·m','M = wL²/2'),
+T(3,[R(1,20),R(9.81,9.81)],(h)=>`What is the water pressure at a depth of ${h} m? (γ = 9.81 kN/m³)`,h=>9.81*h,'kPa','p = γh'),
+T(3,[R(100,400,10),R(200,700,20)],(b,d)=>`What is the section modulus of a rectangle ${b} mm wide and ${d} mm deep, about its strong axis?`,(b,d)=>b*d*d/6e6,'×10⁶ mm³','Z = bd²/6')],
+exam:[
+T(1,[R(5,95,5),R(40,900,20)],(p,n)=>`What is ${p}% of ${n}?`,(p,n)=>p*n/100,'','p × n / 100'),
+T(1,[R(40,120,2),R(2,12)],(s,t)=>`A train travels at ${s} km/h for ${t} hours. How far does it go?`,(s,t)=>s*t,'km','Distance = speed × time'),
+T(1,[R(10,90),R(2,30)],(a,d)=>`Find the next term: ${a}, ${a+d}, ${a+2*d}, ${a+3*d}, ?`,(a,d)=>a+4*d,'','Add the common difference'),
+T(2,[R(1000,20000,1000),R(4,15),R(2,6)],(p,r,t)=>`Find the simple interest on ₹${p} at ${r}% per year for ${t} years.`,(p,r,t)=>p*r*t/100,'₹','SI = PRT/100'),
+T(2,[R(100,2000,50),R(5,60,5)],(c,p)=>`An item costing ₹${c} is sold at ${p}% profit. What is the selling price?`,(c,p)=>c*(100+p)/100,'₹','SP = CP(1 + profit%)'),
+T(2,[R(10,60,2),R(61,99,2)],(a,b)=>`What is the average of ${a}, ${b} and ${a+b}?`,(a,b)=>2*(a+b)/3,'','Sum ÷ 3'),
+T(2,[R(100,900,20),R(1,8),R(2,9)],(n,a,b)=>`Divide ${n} in the ratio ${a}:${a+b}. What is the smaller share?`,(n,a,b)=>n*a/(2*a+b),'','Share = total × part / sum of parts'),
+T(3,[R(6,30),R(31,60)],(a,b)=>`A can finish a job in ${a} days and B in ${b} days. How long do they take together?`,(a,b)=>a*b/(a+b),'days','ab/(a+b)'),
+T(3,[R(1000,20000,500),R(4,20)],(p,r)=>`Find the compound interest on ₹${p} at ${r}% per year for 2 years, compounded yearly.`,(p,r)=>p*((1+r/100)**2-1),'₹','CI = P(1+r)² − P'),
+T(3,[R(100,400,10),R(36,108,9)],(l,s)=>`A ${l} m train running at ${s} km/h passes a pole in how many seconds?`,(l,s)=>l/(s*5/18),'s','Time = length ÷ speed in m/s')],
+electronic:[
+T(1,[R(5,255)],n=>`What is the binary form of decimal ${n}?`,n=>n,'bin','Repeated division by 2'),
+T(1,[R(8,255)],n=>`What is the decimal value of binary ${n.toString(2)}?`,n=>n,'','Add the place values'),
+T(1,[R(3,24),R(1,20)],(v,r)=>`An ideal voltage source of ${v} V drives a ${r} kΩ resistor. What is the current?`,(v,r)=>v/r,'mA','I = V/R'),
+T(2,[R(16,255)],n=>`What is the hexadecimal form of decimal ${n}?`,n=>n,'hex','Divide by 16'),
+T(2,[R(5,24),R(1,20),R(1,20)],(v,a,b)=>`A voltage divider has ${v} V input, R1 = ${a} kΩ (top) and R2 = ${b} kΩ (bottom). What is the output across R2?`,(v,a,b)=>v*b/(a+b),'V','Vo = V·R2/(R1+R2)'),
+T(2,[R(1,20),R(10,200,10)],(a,b)=>`An inverting op-amp has Rin = ${a} kΩ and Rf = ${b} kΩ. What is the magnitude of its voltage gain?`,(a,b)=>b/a,'','|A| = Rf/Rin'),
+T(2,[R(50,300,10),R(10,100,5)],(b,i)=>`A BJT in the active region has β = ${b} and base current ${i} µA. What is the collector current?`,(b,i)=>b*i/1000,'mA','Ic = βIb'),
+T(3,[R(1,100),R(1,50)],(r,c)=>`What is the time constant of an RC circuit with R = ${r} kΩ and C = ${c} µF?`,(r,c)=>r*c,'ms','τ = RC'),
+T(3,[R(1,50),R(10,200,10)],(r,c)=>`What is the cut-off frequency of an RC low-pass filter with R = ${r} kΩ and C = ${c} nF?`,(r,c)=>1e6/(2*Math.PI*r*c),'Hz','f = 1/(2πRC)'),
+T(3,[R(6,16),R(1,10)],(n,v)=>`What is the step size of a ${n}-bit converter with a ${v} V full-scale range? (Use V/2ⁿ.)`,(n,v)=>v*1000/2**n,'mV','Step = V/2ⁿ')]
+};
+const C={
+electrical:`SI unit of electric current|ampere|volt|ohm|coulomb;SI unit of resistance|ohm|siemens|henry|farad;SI unit of capacitance|farad|henry|tesla|weber;SI unit of inductance|henry|farad|weber|ohm;Which device changes AC voltage levels?|Transformer|Rectifier|Inverter|Relay;Which device converts AC to DC?|Rectifier|Inverter|Alternator|Transformer;Which device converts DC to AC?|Inverter|Rectifier|Commutator motor|Fuse;Kirchhoff's current law is based on conservation of|charge|energy|momentum|mass;Kirchhoff's voltage law is based on conservation of|energy|charge|momentum|flux;How is an ammeter connected?|In series|In parallel|Across the source|To earth only;How is a voltmeter connected?|In parallel|In series|In the neutral only|To earth only;Transformer core laminations mainly reduce|eddy current loss|copper loss|windage loss|friction loss;In a purely capacitive AC circuit, current|leads voltage by 90°|lags voltage by 90°|is in phase|leads by 180°;In a purely inductive AC circuit, current|lags voltage by 90°|leads voltage by 90°|is in phase|lags by 180°;A fuse protects a circuit against|overcurrent|low frequency|poor power factor|undervoltage`,
+mechanic:`SI unit of force|newton|joule|watt|pascal;SI unit of pressure|pascal|newton|joule|watt;The first law of thermodynamics is conservation of|energy|entropy|momentum|charge;Which cycle is the ideal for spark-ignition engines?|Otto|Diesel|Rankine|Brayton;Which cycle is the ideal for steam power plants?|Rankine|Otto|Brayton|Stirling;Which cycle is the ideal for gas turbines?|Brayton|Rankine|Otto|Diesel;A constant-temperature process is called|isothermal|adiabatic|isobaric|isochoric;A constant-volume process is called|isochoric|isobaric|isothermal|adiabatic;A process with no heat transfer is|adiabatic|isothermal|isobaric|isochoric;Hooke's law holds up to the|limit of proportionality|breaking point|ultimate strength|necking point;Which machine tool is mainly used for turning?|Lathe|Shaper|Grinder|Press;A flywheel mainly|reduces speed fluctuation within a cycle|raises engine efficiency to 100%|cools the engine|ignites fuel`,
+civil:`Which test measures the workability of fresh concrete?|Slump test|Le Chatelier test|Los Angeles test|CBR test;Which instrument measures horizontal and vertical angles?|Theodolite|Planimeter|Hygrometer|Anemometer;Standard curing age for characteristic concrete strength|28 days|3 days|7 days|90 days;In M20 concrete, 20 denotes strength in|MPa|kg|kN|percent;Gypsum is added to cement to|control setting time|add colour|raise density only|reduce fineness;In a simply supported RCC beam under gravity load, main steel goes|near the bottom|near the top|at mid-depth|only at the sides;The CBR test is used mainly in|pavement design|timber grading|water treatment|paint testing;Vicat apparatus is used to find cement's|setting time|specific heat|colour|chloride content;A retaining wall primarily resists|lateral earth pressure|wind uplift on roofs|torsion in shafts|electric load`,
+exam:`How many Fundamental Rights categories does the Indian Constitution currently list?|Six|Five|Seven|Eight;Which Article abolishes untouchability?|Article 17|Article 14|Article 21|Article 32;Which Article protects life and personal liberty?|Article 21|Article 19|Article 17|Article 44;Which Article gives the right to constitutional remedies?|Article 32|Article 226|Article 14|Article 51A;The Constitution of India came into force on|26 January 1950|15 August 1947|26 November 1949|2 October 1950;Minimum age to be President of India|35 years|25 years|30 years|40 years;Minimum age to be a Lok Sabha member|25 years|21 years|30 years|35 years;Minimum age to be a Rajya Sabha member|30 years|25 years|35 years|21 years;Who chaired the Drafting Committee of the Constitution?|B. R. Ambedkar|Rajendra Prasad|Jawaharlal Nehru|Sardar Patel;Money Bills can be introduced only in the|Lok Sabha|Rajya Sabha|Either House|State Council`,
+electronic:`Which gate outputs 1 only when all inputs are 1?|AND|OR|NOR|XOR;Which gate outputs 1 when its two inputs differ?|XOR|AND|NOR|XNOR;Which is a universal gate?|NAND|AND|OR|XOR;A diode mainly conducts when|forward biased|reverse biased|unbiased|open-circuited;A Zener diode is commonly used for|voltage regulation|amplifying RF|storing data|producing light;An LED converts|electrical energy to light|light to electricity|heat to sound|AC to DC only;The most common semiconductor in chips|Silicon|Copper|Aluminium|Mica;Adding a pentavalent impurity to silicon gives|n-type material|p-type material|an insulator|a superconductor;A flip-flop stores|one bit|one byte|one nibble|one word;An ideal op-amp has input impedance that is|infinite|zero|50 Ω|1 kΩ`,
+gk:''};
+const rows=s=>s.split(';').map(x=>x.split(':'));
+const countries=rows('Afghanistan:Kabul;Albania:Tirana;Algeria:Algiers;Angola:Luanda;Argentina:Buenos Aires;Armenia:Yerevan;Australia:Canberra;Austria:Vienna;Azerbaijan:Baku;Bangladesh:Dhaka;Belgium:Brussels;Bhutan:Thimphu;Brazil:Brasília;Bulgaria:Sofia;Cambodia:Phnom Penh;Canada:Ottawa;Chile:Santiago;China:Beijing;Colombia:Bogotá;Croatia:Zagreb;Cuba:Havana;Cyprus:Nicosia;Denmark:Copenhagen;Ecuador:Quito;Egypt:Cairo;Estonia:Tallinn;Ethiopia:Addis Ababa;Fiji:Suva;Finland:Helsinki;France:Paris;Georgia:Tbilisi;Germany:Berlin;Ghana:Accra;Greece:Athens;Hungary:Budapest;Iceland:Reykjavík;India:New Delhi;Iran:Tehran;Iraq:Baghdad;Ireland:Dublin;Italy:Rome;Jamaica:Kingston;Japan:Tokyo;Jordan:Amman;Kenya:Nairobi;Kuwait:Kuwait City;Laos:Vientiane;Latvia:Riga;Lebanon:Beirut;Libya:Tripoli;Lithuania:Vilnius;Madagascar:Antananarivo;Maldives:Malé;Mexico:Mexico City;Mongolia:Ulaanbaatar;Morocco:Rabat;Nepal:Kathmandu;Netherlands:Amsterdam;New Zealand:Wellington;Norway:Oslo;Oman:Muscat;Pakistan:Islamabad;Peru:Lima;Philippines:Manila;Poland:Warsaw;Portugal:Lisbon;Qatar:Doha;Romania:Bucharest;Russia:Moscow;Saudi Arabia:Riyadh;Serbia:Belgrade;Slovakia:Bratislava;Slovenia:Ljubljana;South Korea:Seoul;Spain:Madrid;Sudan:Khartoum;Sweden:Stockholm;Switzerland:Bern;Syria:Damascus;Thailand:Bangkok;Tunisia:Tunis;Turkey:Ankara;Uganda:Kampala;Ukraine:Kyiv;United Kingdom:London;Uruguay:Montevideo;Uzbekistan:Tashkent;Venezuela:Caracas;Vietnam:Hanoi;Zambia:Lusaka;Zimbabwe:Harare;Bahrain:Manama;Belarus:Minsk;Botswana:Gaborone;Cameroon:Yaoundé;Costa Rica:San José;Gabon:Libreville;Guatemala:Guatemala City;Guyana:Georgetown;Haiti:Port-au-Prince;Honduras:Tegucigalpa;Mali:Bamako;Malta:Valletta;Mauritius:Port Louis;Mozambique:Maputo;Namibia:Windhoek;Nicaragua:Managua;Niger:Niamey;North Macedonia:Skopje;Paraguay:Asunción;Rwanda:Kigali;Senegal:Dakar;Somalia:Mogadishu;Suriname:Paramaribo;Tajikistan:Dushanbe;Turkmenistan:Ashgabat');
+const states=rows('Arunachal Pradesh:Itanagar;Assam:Dispur;Bihar:Patna;Chhattisgarh:Raipur;Goa:Panaji;Gujarat:Gandhinagar;Jharkhand:Ranchi;Karnataka:Bengaluru;Kerala:Thiruvananthapuram;Madhya Pradesh:Bhopal;Manipur:Imphal;Meghalaya:Shillong;Mizoram:Aizawl;Nagaland:Kohima;Odisha:Bhubaneswar;Rajasthan:Jaipur;Sikkim:Gangtok;Tamil Nadu:Chennai;Telangana:Hyderabad;Tripura:Agartala;Uttar Pradesh:Lucknow;West Bengal:Kolkata');
+const elements=rows('Hydrogen:H;Helium:He;Lithium:Li;Beryllium:Be;Boron:B;Carbon:C;Nitrogen:N;Oxygen:O;Fluorine:F;Neon:Ne;Sodium:Na;Magnesium:Mg;Aluminium:Al;Silicon:Si;Phosphorus:P;Sulphur:S;Chlorine:Cl;Argon:Ar;Potassium:K;Calcium:Ca;Scandium:Sc;Titanium:Ti;Vanadium:V;Chromium:Cr;Manganese:Mn;Iron:Fe;Cobalt:Co;Nickel:Ni;Copper:Cu;Zinc:Zn;Gallium:Ga;Germanium:Ge;Arsenic:As;Selenium:Se;Bromine:Br;Krypton:Kr');
+const money=rows('Japan:Yen;China:Renminbi (yuan);India:Indian rupee;United Kingdom:Pound sterling;Russia:Rouble;South Korea:Won;Thailand:Baht;Vietnam:Dong;Bangladesh:Taka;Bhutan:Ngultrum;Brazil:Real;South Africa:Rand;Turkey:Lira;Switzerland:Swiss franc;Sweden:Swedish krona;Norway:Norwegian krone;Poland:Złoty;Hungary:Forint;Israel:Shekel;Saudi Arabia:Riyal;Malaysia:Ringgit;Indonesia:Rupiah;Mongolia:Tögrög;Kazakhstan:Tenge;Ukraine:Hryvnia;Nigeria:Naira;Peru:Sol;Cambodia:Riel;Laos:Kip;Myanmar:Kyat');
+const units=rows('force:newton;energy:joule;power:watt;pressure:pascal;electric charge:coulomb;electric potential:volt;electrical resistance:ohm;electrical conductance:siemens;capacitance:farad;inductance:henry;magnetic flux:weber;magnetic flux density:tesla;frequency:hertz;thermodynamic temperature:kelvin;luminous intensity:candela;amount of substance:mole;electric current:ampere;luminous flux:lumen;illuminance:lux;radioactivity:becquerel;plane angle:radian;solid angle:steradian;catalytic activity:katal;absorbed dose of radiation:gray;equivalent dose of radiation:sievert');
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const num=x=>String(+x.toFixed(Math.abs(x)<1?4:2));
+const fmt=(x,u)=>u==='bin'?x.toString(2):u==='hex'?x.toString(16).toUpperCase():u==='₹'?'₹'+num(x):num(x)+(u?(u==='%'?'%':' '+u):'');
+function options(correct,cands,r){const o=[correct];for(const c of cands){if(o.length<4&&!o.includes(c))o.push(c)}return shuffle(o,r)}
+function numQ(t,k,r){const p=[];for(const x of t.r){p.push(x[k%x.length]);k=Math.floor(k/x.length)}
+  const a=t.a(...p),u=t.u;
+  const w=(u==='bin'||u==='hex'||/binary/.test(t.q(...p)))?shuffle([a+1,a-1,a+2,a-2,a^4,a+16],r):shuffle([a*2,a/2,a*1.1,a*0.9,a*1.5,a*0.75],r);
+  const c=fmt(a,u);return{d:t.d,q:t.q(...p),c,o:options(c,[...w.map(x=>fmt(x,u)),fmt(a+1,u),fmt(a+3,u),fmt(a+5,u)],r),e:t.f}}
+const SIZES={electrical:2000,mechanic:2000,civil:1500,exam:2000,electronic:2000,gk:500};
+function gkPool(r){const out=[];
+  const add=(d,list,qf,i,j)=>list.forEach(row=>out.push({d,q:qf(row[i]),c:row[j],o:options(row[j],shuffle(list.map(x=>x[j]),r),r),e:''}));
+  add(1,countries,x=>`What is the capital of ${x}?`,0,1);
+  add(1,states,x=>`What is the capital of the Indian state of ${x}?`,0,1);
+  add(1,elements,x=>`What is the chemical symbol for ${x}?`,0,1);
+  add(2,money,x=>`What is the currency of ${x}?`,0,1);
+  add(2,countries,x=>`${x} is the capital of which country?`,1,0);
+  add(2,states,x=>`${x} is the capital of which Indian state?`,1,0);
+  add(2,elements,x=>`Which element has the symbol ${x}?`,1,0);
+  const z=elements.map((e,i)=>[e[0],String(i+1)]);
+  add(3,z,x=>`What is the atomic number of ${x}?`,0,1);
+  add(3,z,x=>`Which element has atomic number ${x}?`,1,0);
+  add(2,units,x=>`What is the SI unit of ${x}?`,0,1);
+  add(2,units,x=>`The ${x} is the SI unit of which quantity?`,1,0);
+  return out}
+function build(key){const r=rng(key.length*97+key.charCodeAt(0));const n=SIZES[key];let list;
+  if(key==='gk'){const all=gkPool(r);
+    // keep every difficulty represented
+    const by=[1,2,3].map(d=>shuffle(all.filter(x=>x.d===d),r));list=[];
+    for(let i=0;list.length<n&&i<all.length;i++)for(const g of by)if(g[i]&&list.length<n)list.push(g[i]);
+  }else{
+    list=(C[key]?C[key].split(';'):[]).map((s,i)=>{const[q,c,...w]=s.split('|');return{d:i%3===2?2:1,q:q.endsWith('?')?q:q+'…',c,o:options(c,w,r),e:''}});
+    const ts=NUM[key],space=ts.map(t=>t.r.reduce((a,x)=>a*x.length,1));
+    const take=ts.map(()=>0);let left=n-list.length;
+    while(left>0){let moved=false;ts.forEach((t,i)=>{if(left>0&&take[i]<space[i]){take[i]++;left--;moved=true}});if(!moved)break}
+    ts.forEach((t,i)=>{const ids=shuffle([...Array(space[i]).keys()],r).slice(0,take[i]);ids.forEach(k=>list.push(numQ(t,k,r)))});
+  }
+  shuffle(list,r);return list.sort((a,b)=>a.d-b.d)}
+
+const META={electrical:['Electrical','#ffcb47','M26 4 10 28h12l-2 16 18-26H25Z'],
+mechanic:['Mechanical','#ff8a4c','M20 4h8l1 6 5 2 5-4 5 6-4 5 1 5h5v6l-6 1-2 5 4 5-6 5-5-4-5 1-1 5h-6l-1-6-5-2-5 4-5-6 4-5-1-5H3v-6l6-1 2-5-4-5 6-5 5 4 5-1ZM24 17a7 7 0 100 14 7 7 0 000-14Z'],
+civil:['Civil','#35d49a','M4 42h40M8 42V18h14v24M26 42V6h14v36M12 24h6M12 31h6M30 13h6M30 21h6M30 29h6'],
+exam:['Govt Exam','#c79bff','M4 18 24 6l20 12ZM9 21v17M19 21v17M29 21v17M39 21v17M4 42h40'],
+electronic:['Electronics','#4cc9f0','M14 14h20v20H14ZM19 14V4M29 14V4M19 44V34M29 44V34M4 19h10M4 29h10M34 19h10M34 29h10'],
+gk:['General Knowledge','#ff7ab6','M24 4a20 20 0 100 40 20 20 0 000-40ZM4 24h40M24 4c-14 12-14 28 0 40 14-12 14-28 0-40']};
+const TIER=['','Easy','Medium','Hard'];
+let save={xp:0,s:{}};try{save=JSON.parse(localStorage.getItem('eq1'))||save}catch(e){}
+const store=()=>{try{localStorage.setItem('eq1',JSON.stringify(save))}catch(e){}};
+const cache={},bank=k=>cache[k]||(cache[k]=build(k));
+const app=document.getElementById('app');let timer,G;
+const prog=k=>save.s[k]||(save.s[k]={});
+const levels=k=>Math.ceil(SIZES[k]/10);
+const done=k=>Object.values(prog(k)).filter(v=>v>0).length;
+function show(html,k){clearInterval(timer);app.innerHTML=html;app.style.setProperty('--c',k?META[k][1]:'#4cc9f0');
+  app.querySelectorAll('.tile').forEach(t=>t.style.setProperty('--c',META[t.dataset.k][1]));scrollTo(0,0)}
+const on=(sel,f)=>app.querySelectorAll(sel).forEach(e=>e.onclick=()=>f(e));
+function home(){G=null;const stars=Object.values(save.s).flatMap(Object.values).reduce((a,b)=>a+b,0);
+  show(`<h1>Engineer Quest</h1><p class="mut">10,000 questions in six sections, from easy to hard.</p>
+  <div class="hud"><span class="chip">Rank ${1+(save.xp/1000|0)}</span><span class="chip">${save.xp} XP</span><span class="chip">★ ${stars}</span></div>
+  <div class="grid">${Object.keys(META).map(k=>`<button class="tile" data-k="${k}"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="${META[k][2]}"/></svg><b>${META[k][0]}</b><small>${SIZES[k]} questions · ${done(k)}/${levels(k)} levels</small><div class="bar"><i style="width:${done(k)/levels(k)*100}%"></i></div></button>`).join('')}</div>`);
+  on('.tile',e=>map(e.dataset.k))}
+function map(k,page){const L=bank(k),n=levels(k),p=prog(k);
+  const first=d=>Math.floor(L.findIndex(q=>q.d===d)/10);
+  const starts=[1,2,3].map(first);
+  const open=i=>i===0||starts.includes(i)||p[i]>0||p[i-1]>0;
+  if(page===undefined){let i=0;while(p[i]>0&&i<n-1)i++;page=i/20|0}
+  const pages=Math.ceil(n/20);
+  show(`<button class="btn" id="back">← Sections</button><div class="row"><h2>${META[k][0]}</h2></div>
+  <p class="mut">10 questions per level. Get 6 right to unlock the next one.</p>
+  <div class="row">${starts.map((s,i)=>`<button class="btn" data-p="${s/20|0}" aria-pressed="${(s/20|0)===page}">${TIER[i+1]} · level ${s+1}</button>`).join('')}</div>
+  <div class="levels">${Array.from({length:Math.min(20,n-page*20)},(_,j)=>{const i=page*20+j;return`<button class="lv ${open(i)?'on':''}" data-l="${i}" ${open(i)?'':'disabled'} aria-label="Level ${i+1}">${i+1}<small>${'★'.repeat(p[i]||0)}</small></button>`}).join('')}</div>
+  <div class="row"><button class="btn" id="prev" ${page?'':'disabled'}>Previous</button><span class="mut">Page ${page+1} of ${pages}</span><button class="btn" id="next" ${page<pages-1?'':'disabled'}>Next</button></div>`,k);
+  on('#back',home);on('#prev',()=>map(k,page-1));on('#next',()=>map(k,page+1));on('[data-p]',e=>map(k,+e.dataset.p));on('[data-l]',e=>play(k,+e.dataset.l))}
+function play(k,l){G={k,l,qs:bank(k).slice(l*10,l*10+10),i:0,right:0,lives:3,xp:0,streak:0,half:1};ask()}
+function ask(){const q=G.qs[G.i];let t=[0,30,60,90][q.d],answered=false;
+  show(`<div class="row"><button class="btn" id="quit">Quit</button><span class="chip">Level ${G.l+1} · ${TIER[q.d]}</span></div>
+  <div class="hud"><span class="chip" aria-label="${G.lives} lives">${'♥'.repeat(G.lives)}</span><span class="chip">Q ${G.i+1}/${G.qs.length}</span><span class="chip">⏱ <span id="t">${t}</span>s</span><span class="chip">+${G.xp} XP</span><span class="chip">Streak ${G.streak}</span></div>
+  <div class="bar"><i style="width:${G.i/G.qs.length*100}%"></i></div><div class="q">${q.q}</div>
+  <div class="opts">${q.o.map((o,i)=>`<button class="opt" data-i="${i}"><span>${'ABCD'[i]}</span>${o}</button>`).join('')}</div>
+  <div class="row"><button class="btn" id="half" ${G.half?'':'disabled'}>50:50</button></div><p id="fb" role="status"></p><div class="row" id="nx"></div>`,G.k);
+  const btns=[...app.querySelectorAll('.opt')];
+  const answer=i=>{if(answered)return;answered=true;clearInterval(timer);const ok=i>=0&&q.o[i]===q.c;
+    btns.forEach((b,j)=>{b.disabled=true;if(q.o[j]===q.c)b.classList.add('ok');else if(j===i)b.classList.add('bad')});
+    document.getElementById('half').disabled=true;
+    if(ok){G.right++;G.streak++;const x=q.d*10+Math.min(G.streak,5)*2;G.xp+=x;save.xp+=x;store()}else{G.lives--;G.streak=0}
+    document.getElementById('fb').textContent=(ok?'Correct!':i<0?'Time up.':'Not quite.')+(ok?'':' Answer: '+q.c+(q.e?'. Method: '+q.e:''));
+    const last=!G.lives||G.i===G.qs.length-1;
+    document.getElementById('nx').innerHTML=`<button class="btn main" id="go">${last?'See result':'Next question'}</button>`;
+    document.getElementById('go').onclick=()=>{if(last)result();else{G.i++;ask()}}};
+  btns.forEach((b,i)=>b.onclick=()=>answer(i));
+  on('#quit',()=>map(G.k,G.l/20|0));
+  on('#half',e=>{G.half=0;e.disabled=true;btns.filter((b,j)=>q.o[j]!==q.c).sort(()=>Math.random()-.5).slice(0,2).forEach(b=>{b.disabled=true;b.style.opacity=.25})});
+  timer=setInterval(()=>{document.getElementById('t').textContent=--t;if(t<=0)answer(-1)},1000)}
+function result(){const{k,l,right,lives,xp}=G,win=lives>0&&right>=6,stars=win?(right>=10?3:right>=8?2:1):0;
+  const p=prog(k);p[l]=Math.max(p[l]||0,stars);store();const more=l+1<levels(k);
+  show(`<div class="big"><h1>${win?'Level cleared':'Try again'}</h1><div class="stars" aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+  <p>${right} of ${G.qs.length} correct · +${xp} XP</p><div class="row">${win&&more?'<button class="btn main" id="nl">Next level</button>':''}<button class="btn" id="re">Replay</button><button class="btn" id="mp">Level map</button></div></div>`,k);
+  on('#nl',()=>play(k,l+1));on('#re',()=>play(k,l));on('#mp',()=>map(k,l/20|0))}
+addEventListener('keydown',e=>{const i='1234'.indexOf(e.key);if(i>=0&&e.key)app.querySelectorAll('.opt')[i]?.click()});
+home();
+</script>
